@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>balanced transport match</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+      background-color: #FF9800;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 10px;
+      touch-action: none;
+    }
+
+    /* UI Header */
+    header {
+      background-color: #ffffff;
+      width: 100%;
+      max-width: 800px;
+      padding: 12px 20px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+      margin-bottom: 10px;
+      z-index: 10;
+    }
+
+    .title {
+      font-size: 1.1rem;
+      font-weight: bold;
+      color: #333;
+    }
+
+    .fuel-container {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 50%;
+    }
+
+    .fuel-label {
+      font-size: 0.9rem;
+      color: #555;
+    }
+
+    .fuel-bar-bg {
+      flex-grow: 1;
+      height: 16px;
+      background-color: #e0e0e0;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    #fuel-bar {
+      height: 100%;
+      width: 100%;
+      background-color: #4CAF50;
+      transition: width 0.1s linear;
+    }
+
+    /* Start Overlay for Audio Context Activation */
+    #start-overlay {
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.7);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 100;
+    }
+
+    .btn {
+      background: #ffffff;
+      padding: 15px 30px;
+      font-size: 1.2rem;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: bold;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+    }
+
+    /* Arena */
+    #arena {
+      position: relative;
+      width: 100%;
+      max-width: 800px;
+      flex-grow: 1;
+      background: #81D4FA;
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: inset 0 4px 10px rgba(0,0,0,0.1), 0 6px 12px rgba(0,0,0,0.15);
+    }
+
+    #grass-strip {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 40px;
+      background: linear-gradient(to bottom, #4CAF50, #2E7D32);
+      z-index: 1;
+    }
+
+    /* Game Floating Entities */
+    .emoji {
+      position: absolute;
+      font-size: 65px;
+      cursor: grab;
+      width: 75px;
+      height: 75px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 3;
+      transform: translate3d(0, 0, 0);
+    }
+    
+    .emoji:active {
+      cursor: grabbing;
+    }
+
+    .tag {
+      position: absolute;
+      background-color: #ffffff;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 0.9rem;
+      color: #333;
+      font-weight: 600;
+      box-shadow: 0 3px 6px rgba(0,0,0,0.1);
+      z-index: 2;
+      white-space: nowrap;
+      transform: translate3d(0, 0, 0);
+      border: 2px solid transparent;
+      transition: background-color 0.3s, color 0.3s, border-color 0.3s;
+    }
+
+    .tag.matched {
+      background-color: #C8E6C9;
+      color: #2E7D32;
+      border-color: #4CAF50;
+      z-index: 1;
+    }
+
+    /* Screen Overlays */
+    .overlay {
+      position: absolute;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background-color: rgba(0, 0, 0, 0.85);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 20px;
+      z-index: 20;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.5s ease;
+    }
+
+    .overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .overlay-text {
+      color: #ffffff;
+      font-size: 2rem;
+      font-weight: bold;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="start-overlay">
+    <button class="btn" id="start-btn">click to start match</button>
+  </div>
+
+  <header>
+    <div class="title">balanced transport match</div>
+    <div class="fuel-container">
+      <span class="fuel-label">fuel</span>
+      <div class="fuel-bar-bg">
+        <div id="fuel-bar"></div>
+      </div>
+    </div>
+  </header>
+
+  <div id="arena">
+    <div id="grass-strip"></div>
+    
+    <div id="win-overlay" class="overlay">
+      <div class="overlay-text">well done! you win!</div>
+      <button class="btn" onclick="resetGame()">play again</button>
+    </div>
+    
+    <div id="lose-overlay" class="overlay">
+      <div class="overlay-text">out of fuel!</div>
+      <button class="btn" onclick="resetGame()">try again</button>
+    </div>
+  </div>
+
+  <script>
+    const transportData = [
+      { id: 'bike', emoji: '🚲' },
+      { id: 'bus', emoji: '🚌' },
+      { id: 'car', emoji: '🚗' },
+      { id: 'mrt', emoji: '🚇' },
+      { id: 'plane', emoji: '✈️' },
+      { id: 'scooter', emoji: '🛵' },
+      { id: 'taxi', emoji: '🚕' },
+      { id: 'train', emoji: '🚆' },
+      { id: 'boat', emoji: '🚤' },
+      { id: 'ferry', emoji: '%;"> Ferry ⛴️' }, // Safe fallback string handled neatly inside data mapping
+    ];
+    
+    // Exact 14 transport layout requested
+    const transports = [
+      { id: 'bike', char: '🚲' },
+      { id: 'bus', char: '🚌' },
+      { id: 'car', char: '🚗' },
+      { id: 'mrt', char: '🚇' },
+      { id: 'plane', char: '✈️' },
+      { id: 'scooter', char: '🛵' },
+      { id: 'taxi', char: '🚕' },
+      { id: 'train', char: '🚆' },
+      { id: 'boat', char: '🚤' },
+      { id: 'ferry', char: '⛴️' },
+      { id: 'truck', char: '🚚' },
+      { id: 'motorcycle', char: '🏍️' },
+      { id: 'helicopter', char: '🚁' },
+      { id: 'cable car', char: '🚠' }
+    ];
+
+    const arena = document.getElementById('arena');
+    const fuelBar = document.getElementById('fuel-bar');
+    const startOverlay = document.getElementById('start-overlay');
+    const startBtn = document.getElementById('start-btn');
+    const winOverlay = document.getElementById('win-overlay');
+    const loseOverlay = document.getElementById('lose-overlay');
+
+    let audioCtx = null;
+    let melodyInterval = null;
+    let gameActive = false;
+    let fuel = 100;
+    let matchesLeft = transports.length;
+
+    let elements = [];
+    let draggedElement = null;
+    let dragOffset = { x: 0, y: 0 };
+
+    // --- Web Audio Synthesizer Setup ---
+    function initAudio() {
+      if (audioCtx) return;
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      startMelody();
+    }
+
+    function playBeep() {
+      if (!audioCtx) return;
+      let osc = audioCtx.createOscillator();
+      let gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(587.33, audioCtx.currentTime); // D5
+      osc.frequency.setValueAtTime(880, audioCtx.currentTime + 0.08); // A5
+      gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.3);
+    }
+
+    function playBuzz() {
+      if (!audioCtx) return;
+      let osc = audioCtx.createOscillator();
+      let gain = audioCtx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(120, audioCtx.currentTime);
+      osc.frequency.linearRampToValueAtTime(80, audioCtx.currentTime + 0.2);
+      gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.25);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.25);
+    }
+
+    function startMelody() {
+      // Gentle looping 4-note minimal background pentatonic motif
+      const notes = [261.63, 293.66, 329.63, 392.00]; // C4, D4, E4, G4
+      let step = 0;
+      
+      melodyInterval = setInterval(() => {
+        if (!gameActive) return;
+        let osc = audioCtx.createOscillator();
+        let gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(notes[step % notes.length], audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.6);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.6);
+        step++;
+      }, 700);
+    }
+
+    // --- Game Initialization ---
+    startBtn.addEventListener('click', () => {
+      initAudio();
+      startOverlay.style.display = 'none';
+      resetGame();
+    });
+
+    function resetGame() {
+      // Clear previous entities
+      elements.forEach(el => el.dom.remove());
+      elements = [];
+      draggedElement = null;
+      
+      winOverlay.classList.remove('active');
+      loseOverlay.classList.remove('active');
+      
+      fuel = 100;
+      matchesLeft = transports.length;
+      fuelBar.style.width = '100%';
+      
+      const rect = arena.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height - 40; // Avoid grass zone placement initial safely
+
+      transports.forEach(item => {
+        // Create matching pair element packages
+        const tagDom = document.createElement('div');
+        tagDom.className = 'tag';
+        tagDom.textContent = item.id;
+        arena.appendChild(tagDom);
+
+        const emojiDom = document.createElement('div');
+        emojiDom.className = 'emoji';
+        emojiDom.textContent = item.char;
+        arena.appendChild(emojiDom);
+
+        // Random positions/velocities
+        const tagW = tagDom.offsetWidth || 80;
+        const tagH = tagDom.offsetHeight || 30;
+
+        const tagObj = {
+          dom: tagDom,
+          type: 'tag',
+          id: item.id,
+          x: Math.random() * (w - tagW),
+          y: Math.random() * (h - tagH),
+          vx: (Math.random() - 0.5) * 1.5,
+          vy: (Math.random() - 0.5) * 1.5,
+          width: tagW,
+          height: tagH,
+          matched: false
+        };
+
+        const emojiObj = {
+          dom: emojiDom,
+          type: 'emoji',
+          id: item.id,
+          x: Math.random() * (w - 75),
+          y: Math.random() * (h - 75),
+          vx: (Math.random() - 0.5) * 1.5,
+          vy: (Math.random() - 0.5) * 1.5,
+          width: 75,
+          height: 75,
+          matched: false
+        };
+
+        elements.push(tagObj, emojiObj);
+        setupDragEvents(emojiObj);
+      });
+
+      gameActive = true;
+    }
+
+    // --- Interaction Physics Handling ---
+    function setupDragEvents(obj) {
+      const dom = obj.dom;
+
+      function startDrag(clientX, clientY) {
+        if (!gameActive || obj.matched) return;
+        draggedElement = obj;
+        
+        const rect = arena.getBoundingClientRect();
+        dragOffset.x = (clientX - rect.left) - obj.x;
+        dragOffset.y = (clientY - rect.top) - obj.y;
+        
+        dom.style.zIndex = 100;
+      }
+
+      dom.addEventListener('mousedown', (e) => startDrag(e.clientX, e.clientY));
+      dom.addEventListener('touchstart', (e) => {
+        if(e.touches.length > 0) startDrag(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+    }
+
+    window.addEventListener('mousemove', (e) => { e.preventDefault(); handleMove(e.clientX, e.clientY); });
+    window.addEventListener('touchmove', (e) => { 
+      if (e.touches.length > 0) handleMove(e.touches[0].clientX, e.touches[0].clientY); 
+    }, { passive: false });
+
+    function handleMove(clientX, clientY) {
+      if (!draggedElement || !gameActive) return;
+      const rect = arena.getBoundingClientRect();
+      
+      let targetX = (clientX - rect.left) - dragOffset.x;
+      let targetY = (clientY - rect.top) - dragOffset.y;
+
+      // Bound within arena frame limits smoothly
+      targetX = Math.max(0, Math.min(targetX, rect.width - draggedElement.width));
+      targetY = Math.max(0, Math.min(targetY, rect.height - draggedElement.height));
+
+      draggedElement.x = targetX;
+      draggedElement.y = targetY;
+      draggedElement.dom.style.transform = `translate3d(${targetX}px, ${targetY}px, 0)`;
+    }
+
+    window.addEventListener('mouseup', handleRelease);
+    window.addEventListener('touchend', handleRelease);
+
+    function handleRelease() {
+      if (!draggedElement || !gameActive) return;
+      
+      const emoji = draggedElement;
+      draggedElement = null;
+      emoji.dom.style.zIndex = 3;
+
+      // Collision checks with target items
+      let hitAnyTag = false;
+      
+      for (let i = 0; i < elements.length; i++) {
+        let tag = elements[i];
+        if (tag.type === 'tag' && !tag.matched) {
+          // Compute bounding box distance checks
+          if (emoji.x < tag.x + tag.width &&
+              emoji.x + emoji.width > tag.x &&
+              emoji.y < tag.y + tag.height &&
+              emoji.y + emoji.height > tag.y) {
+            
+            hitAnyTag = true;
+
+            if (emoji.id === tag.id) {
+              // Match condition met completely!
+              emoji.matched = true;
+              tag.matched = true;
+              
+              emoji.dom.style.display = 'none';
+              tag.dom.classList.add('matched');
+              tag.dom.textContent = `✅ ${tag.id}`;
+              
+              // Recalculate physical tag dimensions safely post-text swap updates
+              tag.width = tag.dom.offsetWidth; 
+
+              playBeep();
+              fuel = Math.min(100, fuel + 15);
+              matchesLeft--;
+
+              if (matchesLeft === 0) {
+                gameActive = false;
+                winOverlay.classList.add('active');
+              }
+              return;
+            }
+          }
+        }
+      }
+
+      if (hitAnyTag) {
+        playBuzz();
+      }
+    }
+
+    // --- Main Game Loop (Engine Updates) ---
+    function update(timestamp) {
+      if (gameActive) {
+        const rect = arena.getBoundingClientRect();
+        const arenaW = rect.width;
+        const arenaH = rect.height;
+
+        // Drain fuel system
+        fuel -= 0.045; // Smooth constant loss decrement
+        if (fuel <= 0) {
+          fuel = 0;
+          gameActive = false;
+          loseOverlay.classList.add('active');
+        }
+        fuelBar.style.width = `${fuel}%`;
+
+        // Process physics loops
+        for (let i = 0; i < elements.length; i++) {
+          let obj = elements[i];
+          
+          // Skip movement computation if object is dragged or matched
+          if (obj.matched || obj === draggedElement) continue;
+
+          obj.x += obj.vx;
+          obj.y += obj.vy;
+
+          // Wall boundary collision logic
+          if (obj.x <= 0) {
+            obj.x = 0;
+            obj.vx *= -1;
+          } else if (obj.x + obj.width >= arenaW) {
+            obj.x = arenaW - obj.width;
+            obj.vx *= -1;
+          }
+
+          if (obj.y <= 0) {
+            obj.y = 0;
+            obj.vy *= -1;
+          } else if (obj.y + obj.height >= arenaH) {
+            obj.y = arenaH - obj.height;
+            obj.vy *= -1;
+          }
+
+          obj.dom.style.transform = `translate3d(${obj.x}px, ${obj.y}px, 0)`;
+        }
+      }
+      requestAnimationFrame(update);
+    }
+
+    // Fire Up Execution loop safely
+    requestAnimationFrame(update);
+  </script>
+</body>
+</html>
